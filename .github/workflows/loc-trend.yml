@@ -20,7 +20,7 @@ jobs:
           version: '1'
 
       - name: Update LOC metrics
-        run: julia --project -e 'using LinesOfCode; LinesOfCode.updateMetrics!()'
+        run: julia --project -e 'using LinesOfCode; LinesOfCode.update_metrics!()'
 
       - name: Commit changes
         run: |

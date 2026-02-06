@@ -3,13 +3,13 @@ module LinesOfCode
 using Dates
 
 export LocPoint,
-       sourceLoc,
-       loadHistory,
-       upsertHistory!,
-       renderTrend,
-       renderBadge,
-       updateMetrics!,
-       setupGithub!
+       source_loc,
+       load_history,
+       upsert_history!,
+       render_trend,
+       render_badge,
+       update_metrics!,
+       setup!
 
 struct LocPoint
     day::Date
@@ -17,12 +17,12 @@ struct LocPoint
 end
 
 """
-    sourceLoc(root::AbstractString = ".") -> Int
+    source_loc(root::AbstractString = ".") -> Int
 
 Count source lines of code in `src/**/*.jl`, excluding blank lines, line comments,
 and standalone triple-quoted docstring blocks.
 """
-function sourceLoc(root::AbstractString = ".")::Int
+function source_loc(root::AbstractString = ".")::Int
     srcroot = joinpath(root, "src")
     isdir(srcroot) || return 0
 
@@ -30,13 +30,13 @@ function sourceLoc(root::AbstractString = ".")::Int
     for (dir, _, files) in walkdir(srcroot)
         for file in files
             endswith(file, ".jl") || continue
-            total += fileLoc(joinpath(dir, file))
+            total += file_loc(joinpath(dir, file))
         end
     end
     return total
 end
 
-function fileLoc(path::AbstractString)::Int
+function file_loc(path::AbstractString)::Int
     lines = readlines(path)
     indoc = false
     delim = ""
@@ -58,7 +58,7 @@ function fileLoc(path::AbstractString)::Int
 
         if startswith(s, "\"\"\"") || startswith(s, "'''")
             d = startswith(s, "\"\"\"") ? "\"\"\"" : "'''"
-            if countSubstr(s, d) < 2
+            if count_substr(s, d) < 2
                 indoc = true
                 delim = d
             end
@@ -71,7 +71,7 @@ function fileLoc(path::AbstractString)::Int
     return code
 end
 
-function countSubstr(s::AbstractString, sub::AbstractString)::Int
+function count_substr(s::AbstractString, sub::AbstractString)::Int
     n = 0
     i = firstindex(s)
     while i <= lastindex(s)
@@ -84,11 +84,11 @@ function countSubstr(s::AbstractString, sub::AbstractString)::Int
 end
 
 """
-    loadHistory(path::AbstractString) -> Vector{LocPoint}
+    load_history(path::AbstractString) -> Vector{LocPoint}
 
 Load `date,loc` CSV history.
 """
-function loadHistory(path::AbstractString)::Vector{LocPoint}
+function load_history(path::AbstractString)::Vector{LocPoint}
     isfile(path) || return LocPoint[]
 
     points = LocPoint[]
@@ -112,12 +112,12 @@ function loadHistory(path::AbstractString)::Vector{LocPoint}
 end
 
 """
-    upsertHistory!(path, day, loc)
+    upsert_history!(path, day, loc)
 
 Insert or update a `date,loc` datapoint and write CSV back to disk.
 """
-function upsertHistory!(path::AbstractString, day::Date, loc::Int)::Vector{LocPoint}
-    points = loadHistory(path)
+function upsert_history!(path::AbstractString, day::Date, loc::Int)::Vector{LocPoint}
+    points = load_history(path)
     idx = findfirst(p -> p.day == day, points)
     if idx === nothing
         push!(points, LocPoint(day, loc))
@@ -138,11 +138,11 @@ function upsertHistory!(path::AbstractString, day::Date, loc::Int)::Vector{LocPo
 end
 
 """
-    renderTrend(points; width=720, height=220, pad=28) -> String
+    render_trend(points; width=720, height=220, pad=28) -> String
 
 Render a lightweight LOC-over-time SVG line chart.
 """
-function renderTrend(points::Vector{LocPoint}; width::Int = 720, height::Int = 220, pad::Int = 28)::String
+function render_trend(points::Vector{LocPoint}; width::Int = 720, height::Int = 220, pad::Int = 28)::String
     innerw = width - 2pad
     innerh = height - 2pad
 
@@ -194,11 +194,11 @@ function renderTrend(points::Vector{LocPoint}; width::Int = 720, height::Int = 2
 end
 
 """
-    renderBadge(loc::Int) -> String
+    render_badge(loc::Int) -> String
 
 Render a compact static SVG badge for current LOC.
 """
-function renderBadge(loc::Int)::String
+function render_badge(loc::Int)::String
     label = "LOC"
     value = string(loc)
     labelw = 34
@@ -227,7 +227,7 @@ function renderBadge(loc::Int)::String
 """
 end
 
-function metricPaths(root::AbstractString)
+function metric_paths(root::AbstractString)
     base = joinpath(root, ".github", "metrics", "LinesOfCode")
     return (
         history = joinpath(base, "history.csv"),
@@ -237,48 +237,68 @@ function metricPaths(root::AbstractString)
 end
 
 """
-    updateMetrics!(root="."; day=today())
+    update_metrics!(root="."; day=today())
 
 Count source LOC, update history CSV, regenerate SVG trend graph, and regenerate LOC badge.
 """
-function updateMetrics!(root::AbstractString = "."; day::Date = today())::Tuple{Int, Vector{LocPoint}}
-    paths = metricPaths(root)
-    loc = sourceLoc(root)
-    points = upsertHistory!(paths.history, day, loc)
+function update_metrics!(root::AbstractString = "."; day::Date = today())::Tuple{Int, Vector{LocPoint}}
+    paths = metric_paths(root)
+    loc = source_loc(root)
+    points = upsert_history!(paths.history, day, loc)
 
     mkpath(dirname(paths.trend))
-    write(paths.trend, renderTrend(points))
-    write(paths.badge, renderBadge(loc))
+    write(paths.trend, render_trend(points))
+    write(paths.badge, render_badge(loc))
 
     return loc, points
 end
 
-function ensureReadme!(root::AbstractString)
+function ensure_readme!(root::AbstractString)
     path = joinpath(root, "README.md")
     isfile(path) || return false
 
+    badgeline = "![LOC Badge](.github/metrics/LinesOfCode/loc-badge.svg)"
+    trendline = "![LOC Trend](.github/metrics/LinesOfCode/loc-history.svg)"
     readme = read(path, String)
-    if !occursin("LOC Trend", readme)
-        block = "\n## LOC Trend\n\n![LOC Badge](.github/metrics/LinesOfCode/loc-badge.svg)\n\n![LOC Trend](.github/metrics/LinesOfCode/loc-history.svg)\n"
-        readme *= block
-        write(path, readme)
-        return true
+    lines = split(readme, '\n')
+
+    # Keep a single LOC badge and place it in the top badge area.
+    lines = filter(line -> !occursin("loc-badge.svg", line), lines)
+    insertat = 1
+    titleidx = findfirst(line -> startswith(strip(line), "#"), lines)
+    if titleidx !== nothing
+        insertat = titleidx + 1
+        while insertat <= length(lines)
+            s = strip(lines[insertat])
+            if isempty(s) || startswith(s, "[!") || startswith(s, "![")
+                insertat += 1
+                continue
+            end
+            break
+        end
     end
+    insert!(lines, insertat, badgeline)
+    readme = join(lines, "\n")
 
     changed = false
-    if !occursin("loc-badge.svg", readme)
-        readme = replace(readme, "## LOC Trend" => "## LOC Trend\n\n![LOC Badge](.github/metrics/LinesOfCode/loc-badge.svg)")
-        changed = true
-    end
     if !occursin("loc-history.svg", readme)
-        readme *= "\n![LOC Trend](.github/metrics/LinesOfCode/loc-history.svg)\n"
+        if occursin("## LOC Trend", readme)
+            readme = replace(readme, "## LOC Trend" => "## LOC Trend\n\n$trendline")
+        else
+            readme *= "\n## LOC Trend\n\n$trendline\n"
+        end
         changed = true
     end
-    changed && write(path, readme)
+
+    final = readme
+    if final != read(path, String)
+        write(path, final)
+        return true
+    end
     return changed
 end
 
-function writeWorkflow!(root::AbstractString)
+function write_workflow!(root::AbstractString)
     wdir = joinpath(root, ".github", "workflows")
     mkpath(wdir)
     path = joinpath(wdir, "loc-trend.yml")
@@ -305,7 +325,7 @@ jobs:
           version: '1'
 
       - name: Update LOC metrics
-        run: julia --project -e 'using LinesOfCode; LinesOfCode.updateMetrics!()'
+        run: julia --project -e 'using LinesOfCode; LinesOfCode.update_metrics!()'
 
       - name: Commit changes
         run: |
@@ -324,14 +344,14 @@ jobs:
 end
 
 """
-    setupGithub!(root="."; touchReadme=true)
+    setup!(root="."; touchReadme=true)
 
 Scaffold GitHub Actions workflow and README embeds for LOC trend automation.
 """
-function setupGithub!(root::AbstractString = "."; touchReadme::Bool = true)
-    workflow = writeWorkflow!(root)
-    readmeChanged = touchReadme ? ensureReadme!(root) : false
-    loc, points = updateMetrics!(root)
+function setup!(root::AbstractString = "."; touchReadme::Bool = true)
+    workflow = write_workflow!(root)
+    readmeChanged = touchReadme ? ensure_readme!(root) : false
+    loc, points = update_metrics!(root)
     return (workflow = workflow, readmeChanged = readmeChanged, loc = loc, points = points)
 end
 
