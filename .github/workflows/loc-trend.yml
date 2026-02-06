@@ -1,0 +1,35 @@
+name: LOC Trend
+
+on:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: write
+
+jobs:
+  update-loc-trend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+
+      - name: Update LOC metrics
+        run: julia --project -e 'using LinesOfCode; LinesOfCode.updateMetrics!()'
+
+      - name: Commit changes
+        run: |
+          if git diff --quiet -- .github/metrics/LinesOfCode/history.csv .github/metrics/LinesOfCode/loc-history.svg .github/metrics/LinesOfCode/loc-badge.svg; then
+            echo "No LOC changes to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/metrics/LinesOfCode/history.csv .github/metrics/LinesOfCode/loc-history.svg .github/metrics/LinesOfCode/loc-badge.svg
+          git commit -m "Update LOC trend"
+          git push

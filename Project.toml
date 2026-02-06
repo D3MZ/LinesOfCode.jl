@@ -3,6 +3,9 @@ uuid = "dba09df4-c069-43f2-a5d0-7e64b4ad334b"
 authors = ["Demetrius Michael <arrrwalktheplank@gmail.com>"]
 version = "1.0.0-DEV"
 
+[deps]
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+
 [compat]
 julia = "1.12"
 
