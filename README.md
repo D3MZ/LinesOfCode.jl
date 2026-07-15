@@ -1,5 +1,11 @@
 # LinesOfCode
 
+> [!WARNING]
+> **Deprecated and archived.** This package is no longer maintained. For current
+> source-code counts, use a maintained counter such as [Tokei](https://github.com/XAMPPRocky/tokei),
+> [scc](https://github.com/boyter/scc), or [cloc](https://github.com/AlDanial/cloc).
+> The repository is retained for historical reference and may be revived later.
+
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://D3MZ.github.io/LinesOfCode.jl/stable/)
 [![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://D3MZ.github.io/LinesOfCode.jl/dev/)
 [![Build Status](https://github.com/D3MZ/LinesOfCode.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/D3MZ/LinesOfCode.jl/actions/workflows/CI.yml?query=branch%3Amain)
